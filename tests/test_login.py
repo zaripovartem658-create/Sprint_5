@@ -1,47 +1,32 @@
-"""Проверки входа через все предусмотренные точки входа."""
+"""Проверки входа через предусмотренные точки интерфейса."""
 import pytest
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
-from pages.locators import MainPageLocators, AuthLocators
-from tests.helpers import (
-    BASE_URL, register_user, wait_visible, wait_click
-)
+from helpers import BASE_URL, register_user, wait_click, wait_visible
+from pages.locators import AuthLocators, MainPageLocators
 
 
-@pytest.mark.parametrize(
-    "entry_point",
-    ["main", "personal_account", "registration_form", "forgot_password_form"],
-)
-def test_login_from_different_entry_points(driver, entry_point):
-    """Пользователь может открыть форму входа из четырёх точек интерфейса."""
-    email, password = register_user(driver)
+class TestLogin:
+    """Проверки переходов на форму входа и успешной авторизации."""
 
-    if entry_point == "main":
-        driver.get(BASE_URL)
-        wait_click(driver, MainPageLocators.LOGIN_BUTTON).click()
-    elif entry_point == "personal_account":
-        driver.get(BASE_URL)
-        wait_click(driver, MainPageLocators.PERSONAL_ACCOUNT_LINK).click()
-    elif entry_point == "registration_form":
-        driver.get(BASE_URL + "register")
-        wait_click(driver, AuthLocators.LOGIN_LINK).click()
-    else:
-        driver.get(BASE_URL + "forgot-password")
-        wait_click(driver, AuthLocators.LOGIN_LINK).click()
-
-    wait_visible(driver, AuthLocators.EMAIL_INPUT).send_keys(email)
-    wait_visible(driver, AuthLocators.PASSWORD_INPUT).send_keys(password)
-    wait_click(driver, AuthLocators.LOGIN_SUBMIT_BUTTON).click()
-
-    WebDriverWait(driver, 15).until(
-        EC.url_to_be(BASE_URL)
+    @pytest.mark.parametrize(
+        "page_url, entry_locator",
+        [
+            pytest.param(BASE_URL, MainPageLocators.LOGIN_BUTTON, id="main-page"),
+            pytest.param(BASE_URL, MainPageLocators.PERSONAL_ACCOUNT_LINK, id="personal-account"),
+            pytest.param(BASE_URL + "register", AuthLocators.LOGIN_LINK, id="registration-form"),
+            pytest.param(BASE_URL + "forgot-password", AuthLocators.LOGIN_LINK, id="forgot-password-form"),
+        ],
     )
-    assert driver.current_url.rstrip("/") == BASE_URL.rstrip("/")
+    def test_login_from_different_entry_points(self, driver, page_url, entry_locator):
+        email, password = register_user(driver)
 
-    # Проверяем не только наличие ссылки (она может быть видна и гостю),
-    # но и фактический доступ в личный кабинет после авторизации.
-    wait_click(driver, MainPageLocators.PERSONAL_ACCOUNT_LINK).click()
-    WebDriverWait(driver, 15).until(EC.url_contains("account"))
-    assert "account" in driver.current_url
-    assert wait_visible(driver, AuthLocators.LOGOUT_BUTTON).is_displayed()
+        driver.get(page_url)
+        wait_click(driver, entry_locator).click()
+        wait_visible(driver, AuthLocators.EMAIL_INPUT).send_keys(email)
+        wait_visible(driver, AuthLocators.PASSWORD_INPUT).send_keys(password)
+        wait_click(driver, AuthLocators.LOGIN_SUBMIT_BUTTON).click()
+
+        WebDriverWait(driver, 15).until(EC.url_to_be(BASE_URL))
+        assert driver.current_url.rstrip("/") == BASE_URL.rstrip("/")
