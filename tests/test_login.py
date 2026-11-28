@@ -1,78 +1,47 @@
-from selenium.webdriver.support.wait import WebDriverWait
+"""Проверки входа через все предусмотренные точки входа."""
+import pytest
+from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
-from web_locators.locators import *
-from data.urls import Urls
-from data.data import PersonData
+from pages.locators import MainPageLocators, AuthLocators
+from tests.helpers import (
+    BASE_URL, register_user, wait_visible, wait_click
+)
 
 
-class TestStellarBurgersLoginLogoutForm:
+@pytest.mark.parametrize(
+    "entry_point",
+    ["main", "personal_account", "registration_form", "forgot_password_form"],
+)
+def test_login_from_different_entry_points(driver, entry_point):
+    """Пользователь может открыть форму входа из четырёх точек интерфейса."""
+    email, password = register_user(driver)
 
-    def test_login_correct_email_and_password_show_main_page(self, login):
-        """ При вводе корректных данных отображается основная страница """
-        driver = login
-        
-        # Поиск и проверка видимости элемента прямо в assert
-        assert driver.current_url == Urls.url_main_paige and WebDriverWait(driver, 5).until(
-            EC.visibility_of_element_located(MainPage.mn_order_button)
-        )
+    if entry_point == "main":
+        driver.get(BASE_URL)
+        wait_click(driver, MainPageLocators.LOGIN_BUTTON).click()
+    elif entry_point == "personal_account":
+        driver.get(BASE_URL)
+        wait_click(driver, MainPageLocators.PERSONAL_ACCOUNT_LINK).click()
+    elif entry_point == "registration_form":
+        driver.get(BASE_URL + "register")
+        wait_click(driver, AuthLocators.LOGIN_LINK).click()
+    else:
+        driver.get(BASE_URL + "forgot-password")
+        wait_click(driver, AuthLocators.LOGIN_LINK).click()
 
-    def test_login_sign_in_button_show_login_page(self, driver):
-        """ Проверка входа через кнопку 'Войти в аккаунт' """
-        driver.find_element(*MainPage.mn_auth).click()
-        WebDriverWait(driver, 8).until(EC.presence_of_element_located(AuthLogin.al_login_text))
+    wait_visible(driver, AuthLocators.EMAIL_INPUT).send_keys(email)
+    wait_visible(driver, AuthLocators.PASSWORD_INPUT).send_keys(password)
+    wait_click(driver, AuthLocators.LOGIN_SUBMIT_BUTTON).click()
 
-        driver.find_element(*AuthLogin.al_email_field).send_keys(PersonData.login)
-        driver.find_element(*AuthLogin.al_password_field).send_keys(PersonData.password)
+    WebDriverWait(driver, 15).until(
+        EC.url_to_be(BASE_URL)
+    )
+    assert driver.current_url.rstrip("/") == BASE_URL.rstrip("/")
 
-        driver.find_element(*AuthLogin.al_login_button_any_forms).click()
-        
-        assert driver.current_url == Urls.url_main_paige and WebDriverWait(driver, 8).until(
-            EC.visibility_of_element_located(MainPage.mn_order_button)
-        )
-
-    def test_login_personal_account_button_show_login_page(self, driver):
-        """ Проверка входа через кнопку 'Личный кабинет' """
-        driver.find_element(*MainPage.mn_profile_button).click()
-        WebDriverWait(driver, 8).until(EC.presence_of_element_located(AuthLogin.al_login_text))
-
-        driver.find_element(*AuthLogin.al_email_field).send_keys(PersonData.login)
-        driver.find_element(*AuthLogin.al_password_field).send_keys(PersonData.password)
-
-        driver.find_element(*AuthLogin.al_login_button_any_forms).click()
-        
-        assert driver.current_url == Urls.url_main_paige and WebDriverWait(driver, 8).until(
-            EC.visibility_of_element_located(MainPage.mn_order_button)
-        )
-
-    def test_login_registration_form_sign_in_button(self, driver):
-        """ Проверка входа через кнопку 'Войти' в форме регистрации """
-        driver.get(Urls.url_register)
-
-        driver.find_element(*AuthLogin.al_login_text_with_href).click()
-        WebDriverWait(driver, 8).until(EC.presence_of_element_located(AuthLogin.al_login_text))
-
-        driver.find_element(*AuthLogin.al_email_field).send_keys(PersonData.login)
-        driver.find_element(*AuthLogin.al_password_field).send_keys(PersonData.password)
-
-        driver.find_element(*AuthLogin.al_login_button_any_forms).click()
-        
-        assert driver.current_url == Urls.url_main_paige and WebDriverWait(driver, 8).until(
-            EC.visibility_of_element_located(MainPage.mn_order_button)
-        )
-
-    def test_login_forgot_password_form_sign_in_button(self, driver):
-        """ Проверка входа через кнопку 'Войти' в форме 'Восстановление пароля' """
-        driver.get(Urls.url_forgot_password)
-
-        driver.find_element(*AuthPassword.ap_login_text_with_href).click()
-        WebDriverWait(driver, 8).until(EC.presence_of_element_located(AuthLogin.al_login_text))
-
-        driver.find_element(*AuthLogin.al_email_field).send_keys(PersonData.login)
-        driver.find_element(*AuthLogin.al_password_field).send_keys(PersonData.password)
-
-        driver.find_element(*AuthLogin.al_login_button_any_forms).click()
-        
-        assert driver.current_url == Urls.url_main_paige and WebDriverWait(driver, 8).until(
-            EC.visibility_of_element_located(MainPage.mn_order_button)
-        )
+    # Проверяем не только наличие ссылки (она может быть видна и гостю),
+    # но и фактический доступ в личный кабинет после авторизации.
+    wait_click(driver, MainPageLocators.PERSONAL_ACCOUNT_LINK).click()
+    WebDriverWait(driver, 15).until(EC.url_contains("account"))
+    assert "account" in driver.current_url
+    assert wait_visible(driver, AuthLocators.LOGOUT_BUTTON).is_displayed()
