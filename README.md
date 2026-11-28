@@ -59,25 +59,7 @@ pytest tests/test_constructor.py
 
 По умолчанию браузер запускается в обычном (не headless) режиме. Каждый тест получает собственный экземпляр браузера; фикстура закрывает его через `driver.quit()` после завершения теста.
 
-## Структура
 
-```text
-Sprint_5/
-├── pages/
-│   ├── __init__.py
-│   └── locators.py
-├── helpers.py
-├── tests/
-│   ├── test_registration.py
-│   ├── test_login.py
-│   ├── test_account.py
-│   └── test_constructor.py
-├── conftest.py
-├── pytest.ini
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
 
 ## Что проверяется
 
